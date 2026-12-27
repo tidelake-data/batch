@@ -1,6 +1,8 @@
-"""잡이 다루는 테이블과 일 단위 파티션의 시각 컬럼(bronze 넷, silver 넷, gold 셋).
+"""잡이 다루는 테이블과 일 단위 파티션의 시각 컬럼(bronze 넷, silver 넷, gold 넷).
 
-CDC와 gold 테이블의 이름은 계약에서 생성한 정의에서 만든다.
+CDC와 gold 테이블의 이름은 계약에서 생성한 정의에서 만든다. 계약에 gold 테이블이 늘면
+유지보수 목록(MAINTAINED)과 maintain_tables DAG에 그대로 들어간다(BATCH-R14의 "모든 테이블").
+재처리 대상은 이 목록이 아니라 잡마다 정한다(rebuild_gold는 두 테이블만).
 """
 
 from dataclasses import dataclass

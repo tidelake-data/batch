@@ -104,6 +104,15 @@ def test_batch_r17_maintenance_closes_the_day_and_keeps_a_week(dagbag: Any) -> N
     assert "--older-than 2026-12-21 --retain-last 20" in expire
 
 
+def test_batch_r14_maintenance_compacts_and_expires_the_category_table(dagbag: Any) -> None:
+    """[BATCH-R14] maintain_tables가 gold.category_activity_1m도 컴팩션하고 스냅숏을 만료한다."""
+    compact = rendered(dagbag, "maintain_tables", "compact_gold_category_activity_1m")
+    expire = rendered(dagbag, "maintain_tables", "expire_gold_category_activity_1m")
+
+    assert "--table gold.category_activity_1m --before 2026-12-28" in compact
+    assert "--table gold.category_activity_1m --older-than 2026-12-21" in expire
+
+
 def test_rebuild_runs_silver_before_gold_and_merges_each_source(dagbag: Any) -> None:
     behavior = dagbag.dags["rebuild_behavior"]
     cdc = dagbag.dags["rebuild_cdc"]

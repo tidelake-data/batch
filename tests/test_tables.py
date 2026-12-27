@@ -1,4 +1,4 @@
-"""잡이 다루는 테이블 목록(bronze 넷, silver 넷, gold 셋)과 어댑터의 경계."""
+"""잡이 다루는 테이블 목록(bronze 넷, silver 넷, gold 넷)과 어댑터의 경계."""
 
 import datetime as dt
 
@@ -24,7 +24,16 @@ def test_the_list_has_every_table_with_its_partition_column() -> None:
         "gold.behavior_counts_1m": "window_start",
         "gold.product_activity_1m": "window_start",
         "gold.session_funnel": None,
+        "gold.category_activity_1m": "window_start",
     }
+
+
+def test_batch_r14_the_category_table_is_maintained_by_day() -> None:
+    """[BATCH-R14] contracts 0.7.0의 gold.category_activity_1m도 유지 대상이고 날짜로 나뉜다."""
+    table = tables.find("gold.category_activity_1m")
+
+    assert table == tables.GOLD["gold.category_activity_1m"]
+    assert table.time_column == "window_start"
 
 
 def test_find_rejects_tables_outside_the_list() -> None:

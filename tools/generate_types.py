@@ -11,14 +11,27 @@ import os
 import subprocess
 import sys
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "src/tidelake_batch/contract.py"
 TOPIC = "commerce.behavior.v1"
 TIMESTAMPTZ = "timestamptz"
+# tables.toml의 version은 선택 항목이다. 없으면 event_count다(contracts 0.7.0, ENRICH-R10).
+DEFAULT_VERSION = "event_count"
+
+
+@dataclass(frozen=True, slots=True)
+class Gold:
+    """tables.toml의 gold 테이블 하나. schema는 Avro 스키마의 본문이다."""
+
+    name: str
+    key: tuple[str, ...]
+    version: str
+    schema: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,13 +53,26 @@ def _field_names(schema_text: str) -> tuple[str, ...]:
     return tuple(field["name"] for field in json.loads(schema_text)["fields"])
 
 
+def gold_tables(listed: Mapping[str, Mapping[str, Any]], read: Callable[[str], str]) -> list[Gold]:
+    """tables.toml의 [tables]를 Gold로 옮긴다. read는 계약 레포의 경로를 받아 본문을 준다."""
+    return [
+        Gold(
+            name=name,
+            key=tuple(meta["key"]),
+            version=meta.get("version", DEFAULT_VERSION),
+            schema=read(meta["schema"]),
+        )
+        for name, meta in listed.items()
+    ]
+
+
 def render(
     event_schema: str,
-    gold: Sequence[tuple[str, Sequence[str], str]],
+    gold: Sequence[Gold],
     sources: Sequence[Source],
     commit: str,
 ) -> str:
-    """이벤트의 필드, gold 테이블(이름, 키, 스키마), 원천 테이블의 정의를 파이썬 상수로 옮긴다."""
+    """이벤트의 필드, gold 테이블(이름, 키, 버전 컬럼, 스키마), 원천 테이블을 상수로 옮긴다."""
     lines = [
         f'"""contracts {commit}의 topics.toml, tables.toml, sources.toml과 스키마에서 생성했다.',
         "",
@@ -61,6 +87,8 @@ def render(
         "class GoldTable:",
         "    name: str",
         "    key: tuple[str, ...]",
+        "    # ClickHouse 사본이 키마다 남길 행을 가리는 컬럼(tables.toml의 version).",
+        "    version: str",
         "    columns: tuple[str, ...]",
         "",
         "",
@@ -77,9 +105,12 @@ def render(
         "",
         "GOLD_TABLES: Final = (",
     ]
-    for name, key, schema_text in gold:
-        columns = _tuple(_field_names(schema_text))
-        lines.append(f'    GoldTable(name="{name}", key={_tuple(key)}, columns={columns}),')
+    for table in gold:
+        columns = _tuple(_field_names(table.schema))
+        lines.append(
+            f'    GoldTable(name="{table.name}", key={_tuple(table.key)}, '
+            f'version="{table.version}", columns={columns}),'
+        )
     lines += [
         ")",
         "",
@@ -116,10 +147,7 @@ def generate(root: Path, contracts: Path) -> str:
     topic = tomllib.loads(contract_file(contracts, commit, "topics.toml"))["topics"][TOPIC]
     event_schema = contract_file(contracts, commit, topic["schema"])
     tables = tomllib.loads(contract_file(contracts, commit, "tables.toml"))["tables"]
-    gold = [
-        (name, meta["key"], contract_file(contracts, commit, meta["schema"]))
-        for name, meta in tables.items()
-    ]
+    gold = gold_tables(tables, lambda path: contract_file(contracts, commit, path))
     listed = tomllib.loads(contract_file(contracts, commit, "sources.toml"))["sources"]
     sources = [
         Source(
