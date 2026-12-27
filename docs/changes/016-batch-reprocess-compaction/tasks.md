@@ -27,6 +27,7 @@ repo: batch
 | T16 | BATCH-R14 | 메인 `e2e/` (스트리밍 중 유지보수) | 대기 |
 | T17 | BATCH-R15 | 메인 `e2e/` (스트리밍 잡 재시작 횟수) | 대기 |
 | T18 | BATCH-R18 | infra 정적·클러스터 테스트(계정 `batch`의 권한) | 대기 |
+| T19 | BATCH-R10, R11, R14, R2 | contracts 0.7.0의 `gold.category_activity_1m`을 유지 대상에 넣고 재처리에서 뺀다: `tests/test_tables.py::test_batch_r14_*`, `tests/dags/test_dags.py::test_batch_r14_*`, `tests/jobs/test_configs.py::test_batch_r10_maintenance_jobs_accept_the_category_table`, `tests/integration/test_maintenance.py::test_batch_r11_maintaining_the_category_table_keeps_rows_that_went_down`, `tests/integration/test_reprocess.py::test_batch_r2_rebuild_gold_leaves_the_category_table_alone`, `tests/tools/test_generate_types.py::test_gold_tables_read_the_version_column_and_default_to_event_count` | 완료 |
 
 ## 마무리
 

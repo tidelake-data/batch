@@ -117,6 +117,43 @@ def test_batch_r11_compaction_keeps_the_rows_of_an_append_only_table(
     assert rows_in(spark, bronze) == before
 
 
+def category_row(category: str, hour: int, event_count: int) -> str:
+    """gold.category_activity_1m의 한 행(SQL 값). 2026-12-27의 hour시 구간이다."""
+    window = f"TIMESTAMP '2026-12-27 {hour:02d}:00:00'"
+    emitted = f"TIMESTAMP '2026-12-27 {hour:02d}:01:00'"
+    return f"({window}, '{category}', 1, 0, 0, 0, {event_count}, 0, 0, {emitted})"
+
+
+def test_batch_r11_maintaining_the_category_table_keeps_rows_that_went_down(
+    spark: SparkSession, lakehouse: Create
+) -> None:
+    """[BATCH-R11] 값이 줄어 고쳐 쓴 gold.category_activity_1m도 컴팩션·만료 전후의 행이 같다.
+
+    카테고리가 바뀌면 행의 건수가 준다(변경 014). 고쳐 쓴 흔적인 삭제 파일이 남은 채로 합친다.
+    """
+    gold = lakehouse("gold.category_activity_1m")
+    table = tables.GOLD["gold.category_activity_1m"]
+    insert(spark, gold, ", ".join(category_row(name, 1, 5) for name in ("BOOK", "FOOD", "TOY")))
+    for hour in range(2, 6):
+        insert(spark, gold, category_row("BOOK", hour, 1))
+    # 스트리밍의 upsert처럼 키의 옛 행을 지우고 줄어든 값을 넣는다.
+    removal = f"DELETE FROM {gold} WHERE category = 'FOOD' AND hour(window_start) = 1"  # noqa: S608  # 테스트의 테이블
+    spark.sql(removal)
+    insert(spark, gold, category_row("FOOD", 1, 2))
+    assert tables.file_counts(spark, table).delete_files == 1
+    before = rows_in(spark, gold)
+
+    [compacted] = compact_table(spark, CompactConfig(table=table, before=None))
+    expire_snapshots(spark, ExpireConfig(table=table, older_than=FAR_FUTURE, retain_last=1))
+
+    assert rows_in(spark, gold) == before
+    assert sorted(row[6] for row in before if row[1] == "FOOD") == [2]
+    assert files_per_partition(spark, gold) == {dt.date(2026, 12, 27): 1}
+    assert tables.file_counts(spark, table) == tables.FileCounts(1, 0)
+    assert tables.snapshot_count(spark, table) == 1
+    assert "table=gold.category_activity_1m" in compacted.line()
+
+
 def test_batch_r13_expiry_keeps_snapshots_from_the_cutoff_and_the_most_recent(
     spark: SparkSession, lakehouse: Create
 ) -> None:

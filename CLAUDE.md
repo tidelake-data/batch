@@ -16,7 +16,7 @@ Iceberg 테이블을 날짜 구간 단위로 다시 계산해 대조하거나 �
 | `src/tidelake_batch/submit.py` | DAG 태스크의 셸 명령 조립. Airflow 템플릿은 그대로 두고 나머지 값만 따옴표로 감싼다 |
 | `src/tidelake_batch/config.py`, `session.py` | 접속 설정(환경변수)과 Spark 설정 묶음, 세션 생성(`session.py`는 커버리지 제외) |
 | `src/tidelake_batch/model.py` | 날짜 구간, 모드 값 객체 |
-| `src/tidelake_batch/contract.py` | 계약에서 생성한 gold 테이블·CDC 원천·이벤트 필드. 직접 고치지 않는다 |
+| `src/tidelake_batch/contract.py` | 계약(0.7.0)에서 생성한 gold 테이블(키, 버전 컬럼, 컬럼)·CDC 원천·이벤트 필드. 직접 고치지 않는다 |
 | `dags/` | `rebuild_behavior`, `rebuild_cdc`, `maintain_tables`. 정의만 있다 |
 | `contracts.lock`, `tools/generate_types.py` | 맞추는 `contracts`의 버전과 커밋, 그 커밋에서 타입 생성 |
 | `tests/integration/` | 임시 디렉터리의 hadoop 카탈로그 위에서 교체·충돌·유지보수를 실제 Iceberg로 검증 |
@@ -55,6 +55,7 @@ python3 .claude/harness/check.py   # 하네스 배포 파일이 고쳐지지 않
 - **대조는 계약의 필드만 비교한다.** silver 이벤트의 Kafka 위치 셋은 스트리밍과 다를 수 있다.
 - **`airflow dags test <DAG> D`는 D 전날을 처리한다.** DAG는 `CronDataIntervalTimetable`을 쓰고, 수동 실행의 데이터 구간은 [D-1, D)다. 문자열 `"@daily"`로 바꾸면 구간 길이가 0이 되어 잡이 인자를 거절한다.
 - **`expire_snapshots`의 `--retain-last`는 10 이상이다.** Flink의 Iceberg 커미터는 스냅숏 요약의 체크포인트 번호로 같은 커밋을 다시 하지 않으므로, Flink가 쓴 스냅숏이 모두 만료되면 안 된다.
+- **유지보수 대상과 재처리 대상은 다르다.** `tables.MAINTAINED`는 계약의 gold 테이블 전부를 자동으로 담아 `maintain_tables`가 돈다(BATCH-R14). `rebuild_gold`는 silver만으로 계산되는 두 테이블만 다시 쓴다. `gold.session_funnel`(GOLD-R4)과 `gold.category_activity_1m`(상품·주문과의 시점 결합, 변경 014)은 넣지 않는다.
 - **잡에서 테이블을 만들거나 컬럼을 바꾸지 않는다.** 계정 `batch`에는 그 권한이 없다. 테스트의 DDL은 `tests/integration/conftest.py`에만 있다.
 - `transform`, `quality`, `submit`은 `tables`, `session`을 import하지 않고, 패키지 전체가 `airflow`를 import하지 않는다(import-linter).
 - 접속 정보를 코드나 파일에 적지 않는다. `.env` 계열 파일은 읽지 않는다.

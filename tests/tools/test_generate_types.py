@@ -60,16 +60,37 @@ def test_render_lists_event_fields_gold_tables_and_cdc_sources() -> None:
         )
     ]
 
-    rendered = generate_types.render(
-        EVENT, [("gold.counts", ("window_start",), GOLD)], sources, "abc"
-    )
+    gold = [generate_types.Gold("gold.counts", ("window_start",), "n", GOLD)]
+
+    rendered = generate_types.render(EVENT, gold, sources, "abc")
 
     assert 'EVENT_FIELDS: Final = ("id", "at")' in rendered
     assert (
-        'GoldTable(name="gold.counts", key=("window_start",), columns=("window_start", "n"))'
-        in (rendered)
+        'GoldTable(name="gold.counts", key=("window_start",), version="n", '
+        'columns=("window_start", "n"))' in rendered
     )
     assert 'table="items"' in rendered
     assert 'primary_key=("item_id",)' in rendered
     assert 'columns=("item_id", "updated_at")' in rendered
     assert 'timestamp_columns=("updated_at",)' in rendered
+
+
+def test_gold_tables_read_the_version_column_and_default_to_event_count() -> None:
+    """tables.toml의 version은 선택 항목이고 없으면 event_count다(contracts 0.7.0)."""
+    listed = {
+        "gold.counts": {"schema": "counts.avsc", "key": ["window_start"]},
+        "gold.shrinking": {
+            "schema": "shrinking.avsc",
+            "key": ["window_start", "category"],
+            "version": "emitted_at",
+        },
+    }
+
+    gold = generate_types.gold_tables(listed, lambda path: f"<{path}>")
+
+    assert gold == [
+        generate_types.Gold("gold.counts", ("window_start",), "event_count", "<counts.avsc>"),
+        generate_types.Gold(
+            "gold.shrinking", ("window_start", "category"), "emitted_at", "<shrinking.avsc>"
+        ),
+    ]

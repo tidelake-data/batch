@@ -1,4 +1,4 @@
-"""contracts 062d038d2a2b의 topics.toml, tables.toml, sources.toml과 스키마에서 생성했다.
+"""contracts 5ebec3e2787a의 topics.toml, tables.toml, sources.toml과 스키마에서 생성했다.
 
 직접 고치지 않는다. 다시 만들기: uv run python tools/generate_types.py
 """
@@ -11,6 +11,8 @@ from typing import Final
 class GoldTable:
     name: str
     key: tuple[str, ...]
+    # ClickHouse 사본이 키마다 남길 행을 가리는 컬럼(tables.toml의 version).
+    version: str
     columns: tuple[str, ...]
 
 
@@ -38,11 +40,13 @@ GOLD_TABLES: Final = (
     GoldTable(
         name="gold.behavior_counts_1m",
         key=("window_start", "event_type", "platform"),
+        version="event_count",
         columns=("window_start", "event_type", "platform", "event_count"),
     ),
     GoldTable(
         name="gold.product_activity_1m",
         key=("window_start", "product_id"),
+        version="event_count",
         columns=(
             "window_start",
             "product_id",
@@ -58,6 +62,7 @@ GOLD_TABLES: Final = (
     GoldTable(
         name="gold.session_funnel",
         key=("session_id",),
+        version="event_count",
         columns=(
             "session_id",
             "event_count",
@@ -66,6 +71,23 @@ GOLD_TABLES: Final = (
             "first_view_at",
             "first_click_at",
             "first_add_to_cart_at",
+        ),
+    ),
+    GoldTable(
+        name="gold.category_activity_1m",
+        key=("window_start", "category"),
+        version="emitted_at",
+        columns=(
+            "window_start",
+            "category",
+            "view_count",
+            "click_count",
+            "add_to_cart_count",
+            "add_amount",
+            "event_count",
+            "order_count",
+            "order_amount",
+            "emitted_at",
         ),
     ),
 )

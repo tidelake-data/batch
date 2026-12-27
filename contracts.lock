@@ -1,4 +1,4 @@
 # 이 레포가 맞추는 contracts의 버전. 테이블의 컬럼과 키(src/tidelake_batch/contract.py)는 이 커밋의 스키마에서 생성한다.
 # 올릴 때는 여기를 고치고 `uv run python tools/generate_types.py`로 다시 만든다.
-version = "0.5.0"
-commit = "062d038d2a2b758457bc0d009a7d0b06bcec21ab"
+version = "0.7.0"
+commit = "5ebec3e2787a73edbc5c683e52c28bbb258f492e"

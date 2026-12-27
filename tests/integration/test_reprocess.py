@@ -208,6 +208,33 @@ def test_batch_r5_gold_replace_rewrites_both_tables_for_the_day(
     assert all(result.ok for result in rebuild_gold(spark, RebuildGoldConfig(DAYS, Mode.VERIFY)))
 
 
+def test_batch_r2_rebuild_gold_leaves_the_category_table_alone(
+    spark: SparkSession, lakehouse: Create
+) -> None:
+    """[BATCH-R2] 교체는 gold 두 구간 테이블만 다시 쓰고 gold.category_activity_1m은 그대로 둔다.
+
+    이 테이블은 이벤트와 그 시각의 상품·주문 변경을 결합한 값이라 silver만으로 다시 계산하지 못한다.
+    """
+    lakehouse("silver.behavior_events")
+    lakehouse("gold.behavior_counts_1m")
+    lakehouse("gold.product_activity_1m")
+    category = lakehouse("gold.category_activity_1m")
+    insert(
+        spark,
+        category,
+        "(TIMESTAMP '2026-12-27 01:00:00', 'BOOK', 1, 0, 0, 0, 1, 1, 500, "
+        "TIMESTAMP '2026-12-27 01:01:00')",
+    )
+    before = rows_in(spark, category)
+    snapshot = tables.current_snapshot(spark, tables.GOLD["gold.category_activity_1m"])
+
+    replaced = rebuild_gold(spark, RebuildGoldConfig(days=DAYS, mode=Mode.REPLACE))
+
+    assert "gold.category_activity_1m" not in [result.table for result in replaced]
+    assert rows_in(spark, category) == before
+    assert tables.current_snapshot(spark, tables.GOLD["gold.category_activity_1m"]) == snapshot
+
+
 def test_batch_r5_cdc_replace_makes_the_silver_table_the_merged_rows(
     spark: SparkSession, lakehouse: Create
 ) -> None:

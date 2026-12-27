@@ -66,6 +66,18 @@ def test_compact_reads_the_table_and_the_closing_day() -> None:
     assert compact(["--table", "silver.products"]).before is None
 
 
+def test_batch_r10_maintenance_jobs_accept_the_category_table() -> None:
+    """[BATCH-R10] 컴팩션, 만료, 되돌리기가 gold.category_activity_1m을 인자로 받는다."""
+    name = "gold.category_activity_1m"
+
+    compacted = compact(["--table", name, "--before", "2026-12-28"])
+    expired = expire(["--table", name, "--older-than", "2026-12-20", "--retain-last", "20"])
+    rolled_back = rollback(["--table", name, "--snapshot-id", "1"])
+
+    assert [config.table.qualified for config in (compacted, expired, rolled_back)] == [name] * 3
+    assert compacted.table.time_column == "window_start"
+
+
 def test_maintenance_jobs_reject_unknown_tables() -> None:
     with pytest.raises(SystemExit):
         compact(["--table", "gold.unknown"])

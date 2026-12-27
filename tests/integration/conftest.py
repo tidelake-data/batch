@@ -26,6 +26,14 @@ DDL = {
         "remove_quantity bigint not null, event_count bigint not null) "
         "USING iceberg PARTITIONED BY (days(window_start))"
     ),
+    # 상품·주문과 결합한 결과라 값이 줄 수 있다(변경 014). emitted_at은 ClickHouse 사본의 버전이다.
+    "gold.category_activity_1m": (
+        "(window_start timestamp not null, category string not null, view_count bigint not null, "
+        "click_count bigint not null, add_to_cart_count bigint not null, "
+        "add_amount bigint not null, event_count bigint not null, order_count bigint not null, "
+        "order_amount bigint not null, emitted_at timestamp not null) "
+        "USING iceberg PARTITIONED BY (days(window_start))"
+    ),
     "bronze.cdc_products": (
         "(product_id string not null, name string not null, category string not null, "
         "price bigint not null, status string not null, updated_at string not null, op string, "
@@ -44,6 +52,7 @@ DDL = {
 IDENTIFIERS = {
     "gold.behavior_counts_1m": "window_start, event_type, platform",
     "gold.product_activity_1m": "window_start, product_id",
+    "gold.category_activity_1m": "window_start, category",
     "silver.products": "product_id",
 }
 
