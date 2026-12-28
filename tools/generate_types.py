@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "src/tidelake_batch/contract.py"
 TOPIC = "commerce.behavior.v1"
 TIMESTAMPTZ = "timestamptz"
-# tables.toml의 version은 선택 항목이다. 없으면 event_count다(contracts 0.7.0, ENRICH-R10).
+# tables.toml의 version은 선택 항목이다. 없으면 event_count다(contracts 0.7.0, ENRICHOPS-R1).
 DEFAULT_VERSION = "event_count"
 
 
